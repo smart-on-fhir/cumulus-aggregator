@@ -141,7 +141,7 @@ def mock_bucket():
     )
     credential_management.create_site(s3_client, bucket, "hope", "chicago_hope", "Chicago Hope")
 
-    for meta_type, source in [
+    for json_type, source in [
         [enums.JsonFilename.TRANSACTIONS.value, mock_utils.get_mock_metadata()],
         [enums.JsonFilename.STUDY_PERIODS.value, mock_utils.get_mock_study_metadata()],
         [enums.JsonFilename.COLUMN_TYPES.value, mock_utils.get_mock_column_types_metadata()],
@@ -149,7 +149,7 @@ def mock_bucket():
         functions.put_s3_file(
             s3_client=s3_client,
             s3_bucket_name=bucket,
-            key=f"{enums.BucketPath.META.value}/{meta_type}.json",
+            key=f"{enums.BucketPath.META.value}/{json_type}.json",
             payload=source,
         )
     yield

@@ -38,12 +38,12 @@ def test_move_s3_file(copy_res, del_res, raises):
 
 
 @pytest.mark.parametrize(
-    "meta_type,raises",
+    "json_type,raises",
     [("column_types", does_not_raise()), ("wrong_value", pytest.raises(ValueError))],
 )
-def test_check_meta_type(meta_type, raises):
+def test_check_json_type(json_type, raises):
     with raises:
-        functions.check_meta_type(meta_type)
+        functions.check_json_type(json_type)
 
 
 def test_column_datatypes():
@@ -78,7 +78,7 @@ def test_update_metadata_error(mock_bucket):
     with pytest.raises(ValueError):
         enums.JsonFilename.FOO = "foo"
         functions.update_metadata(
-            metadata={}, study="", data_package="", version="", target="", meta_type="foo"
+            metadata={}, study="", data_package="", version="", target="", json_type="foo"
         )
 
 

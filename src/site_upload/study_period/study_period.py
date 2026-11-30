@@ -36,7 +36,7 @@ def update_study_period(s3_client, sqs_client, s3_bucket, site, study, data_pack
         version=version,
         target=enums.StudyPeriodMetadataKeys.EARLIEST_DATE.value,
         dt=df["min_date"][0],
-        meta_type=enums.JsonFilename.STUDY_PERIODS.value,
+        json_type=enums.JsonFilename.STUDY_PERIODS.value,
     )
     study_meta = functions.update_metadata(
         metadata=study_meta,
@@ -46,7 +46,7 @@ def update_study_period(s3_client, sqs_client, s3_bucket, site, study, data_pack
         version=version,
         target=enums.StudyPeriodMetadataKeys.LATEST_DATE.value,
         dt=df["max_date"][0],
-        meta_type=enums.JsonFilename.STUDY_PERIODS.value,
+        json_type=enums.JsonFilename.STUDY_PERIODS.value,
     )
     study_meta = functions.update_metadata(
         metadata=study_meta,
@@ -56,13 +56,13 @@ def update_study_period(s3_client, sqs_client, s3_bucket, site, study, data_pack
         version=version,
         target=enums.StudyPeriodMetadataKeys.LAST_DATA_UPDATE.value,
         dt=datetime.now(UTC),
-        meta_type=enums.JsonFilename.STUDY_PERIODS.value,
+        json_type=enums.JsonFilename.STUDY_PERIODS.value,
     )
     functions.write_metadata(
         sqs_client=sqs_client,
         s3_bucket_name=s3_bucket,
         metadata=study_meta,
-        meta_type=enums.JsonFilename.STUDY_PERIODS.value,
+        json_type=enums.JsonFilename.STUDY_PERIODS.value,
     )
 
 
