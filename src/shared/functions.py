@@ -86,10 +86,10 @@ def http_response(
 # S3 json processing
 
 
-def check_meta_type(meta_type: str) -> None:
-    """helper for ensuring specified metadata types"""
+def check_json_type(json_type: str) -> None:
+    """helper for ensuring specified json filenames are valid"""
     types = [item for item in enums.JsonFilename]
-    if meta_type not in types:
+    if json_type not in types:
         raise ValueError("invalid metadata type specified")
 
 
@@ -97,12 +97,25 @@ def read_metadata(
     s3_client,
     s3_bucket_name: str,
     *,
-    meta_type: str = enums.JsonFilename.TRANSACTIONS,
+    json_type: str = enums.JsonFilename.TRANSACTIONS,
+):
+    """Reads expected json files from the metadata folder"""
+    return read_json(
+        s3_client, s3_bucket_name, subfolder=enums.BucketPath.META, json_type=json_type
+    )
+
+
+def read_json(
+    s3_client,
+    s3_bucket_name: str,
+    *,
+    subfolder: str,
+    json_type: str,
 ) -> dict:
-    """Reads transaction information from an s3 bucket as a dictionary"""
-    check_meta_type(meta_type)
-    s3_path = f"{enums.BucketPath.META}/{meta_type}.json"
-    res = s3_client.list_objects_v2(Bucket=s3_bucket_name, Prefix=s3_path)
+    """Reads expected json files from an s3 bucket as a dictionary"""
+    check_json_type(json_type)
+    s3_path = f"{subfolder}/{json_type}.json"
+    res = s3_client.list_objects_v2(Bucket=s3_bucket_name, Prefix=subfolder)
     if "Contents" in res:
         res = s3_client.get_object(Bucket=s3_bucket_name, Key=s3_path)
         doc = res["Body"].read()
@@ -121,7 +134,7 @@ def update_metadata(
     site: str | None = None,
     dt: datetime | None = None,
     value: str | list | None = None,
-    meta_type: str | None = enums.JsonFilename.TRANSACTIONS,
+    json_type: str | None = enums.JsonFilename.TRANSACTIONS,
     extra_items: dict | None = None,
 ):
     """Safely updates items in metadata dictionary
@@ -136,8 +149,8 @@ def update_metadata(
     if extra_items is None:
         extra_items = {}
 
-    check_meta_type(meta_type)
-    match meta_type:
+    check_json_type(json_type)
+    match json_type:
         case enums.JsonFilename.TRANSACTIONS:
             site_metadata = metadata.setdefault(site, {})
             study_metadata = site_metadata.setdefault(study, {})
@@ -173,7 +186,7 @@ def update_metadata(
         # Should only be hit if you add a new JSON dict and forget to add it
         # to this function
         case _:  # pragma: no cover
-            raise ValueError(f"{meta_type} does not have a handler for updates.")
+            raise ValueError(f"{json_type} does not have a handler for updates.")
     data_version_metadata.update(extra_items)
     return metadata
 
@@ -187,16 +200,16 @@ def write_metadata(
     sqs_client,
     s3_bucket_name: str,
     metadata: dict,
-    meta_type: str = enums.JsonFilename.TRANSACTIONS,
+    json_type: str = enums.JsonFilename.TRANSACTIONS,
 ) -> None:
     """Queues transaction deltas to be written to an S3 bucket"""
-    check_meta_type(meta_type)
+    check_json_type(json_type)
     sqs_client.send_message(
         QueueUrl=os.environ.get("QUEUE_METADATA_UPDATE"),
         MessageBody=json.dumps(
             {
                 "s3_bucket_name": s3_bucket_name,
-                "key": f"{enums.BucketPath.META}/{meta_type}.json",
+                "key": f"{enums.BucketPath.META}/{json_type}.json",
                 "updates": json.dumps(metadata, default=str, indent=2),
             }
         ),

@@ -124,7 +124,7 @@ def _get_table_cols(dp_id: str) -> list:
     s3_bucket_name = os.environ.get("BUCKET_NAME")
     s3_client = boto3.client("s3")
     column_types = functions.read_metadata(
-        s3_client, s3_bucket_name, meta_type=enums.JsonFilename.COLUMN_TYPES.value
+        s3_client, s3_bucket_name, json_type=enums.JsonFilename.COLUMN_TYPES.value
     )
     for study in column_types.keys():
         if study in dp_id:

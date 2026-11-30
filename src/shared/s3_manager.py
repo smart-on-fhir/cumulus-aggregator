@@ -60,12 +60,12 @@ class S3Manager:
             self.site = site = self.dp_meta.site
             self.version = version = self.dp_meta.version
             self.metadata = functions.read_metadata(
-                self.s3_client, self.s3_bucket_name, meta_type=enums.JsonFilename.TRANSACTIONS
+                self.s3_client, self.s3_bucket_name, json_type=enums.JsonFilename.TRANSACTIONS
             )
             self.types_metadata = functions.read_metadata(
                 self.s3_client,
                 self.s3_bucket_name,
-                meta_type=enums.JsonFilename.COLUMN_TYPES,
+                json_type=enums.JsonFilename.COLUMN_TYPES,
             )
             # These two dictionaries should be shadow copies of the metadata dicts,
             # containing only the changes made in the lambda lifecycle.
@@ -239,7 +239,7 @@ class S3Manager:
         *,
         site=None,
         value=None,
-        meta_type: str | None = enums.JsonFilename.TRANSACTIONS,
+        json_type: str | None = enums.JsonFilename.TRANSACTIONS,
         extra_items: dict | None = None,
     ):
         """Updates the local cache of a json metadata dictionary
@@ -249,7 +249,7 @@ class S3Manager:
         :keyword value: If provided, a specific value to assign to the key parameter
             (only used by ColumnTypes)
         :keyword metadata: the specific metadata type to update. default: Transactions
-        :keyword meta_type: The enum representing the name of the metadata type.
+        :keyword json_type: The enum representing the name of the metadata type.
             Default: Transactions
         :keyword extra_items: A dictionary of items to append to the metadata
 
@@ -260,14 +260,14 @@ class S3Manager:
         if extra_items is None:
             extra_items = {}
         if site is None and (
-            meta_type != enums.JsonFilename.COLUMN_TYPES or extra_items.get("type", "") == "flat"
+            json_type != enums.JsonFilename.COLUMN_TYPES or extra_items.get("type", "") == "flat"
         ):
             site = self.site
         if extra_items.get("type", "") == "flat":
             version = f"{self.study}__{self.data_package}__{self.site}__{self.version}"
         else:
             version = f"{self.study}__{self.data_package}__{self.version}"
-        match meta_type:
+        match json_type:
             case enums.JsonFilename.TRANSACTIONS:
                 metadata = self.metadata
                 meta_delta = self.metadata_delta
@@ -283,18 +283,18 @@ class S3Manager:
                 version=version,
                 target=key,
                 value=value,
-                meta_type=meta_type,
+                json_type=json_type,
                 extra_items=extra_items,
             )
 
-    def write_local_metadata(self, meta_type: str | None = None):
+    def write_local_metadata(self, json_type: str | None = None):
         """Writes a cache of the local metadata back to S3
 
         :param metadata: the specific dictionary to write. Default: transactions
-        :param meta_type: The enum representing the name of the metadata type. Default: Transactions
+        :param json_type: The enum representing the name of the metadata type. Default: Transactions
         """
-        meta_type = meta_type or enums.JsonFilename.TRANSACTIONS
-        match meta_type:
+        json_type = json_type or enums.JsonFilename.TRANSACTIONS
+        match json_type:
             case enums.JsonFilename.TRANSACTIONS:
                 metadata = self.metadata_delta
             case enums.JsonFilename.COLUMN_TYPES:
@@ -304,7 +304,7 @@ class S3Manager:
             sqs_client=self.sqs_client,
             s3_bucket_name=self.s3_bucket_name,
             metadata=metadata,
-            meta_type=meta_type,
+            json_type=json_type,
         )
 
     # transaction management

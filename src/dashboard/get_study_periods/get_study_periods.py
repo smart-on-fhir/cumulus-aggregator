@@ -14,7 +14,7 @@ def study_periods_handler(event, context):
     s3_bucket = os.environ.get("BUCKET_NAME")
     s3_client = boto3.client("s3")
     metadata = functions.read_metadata(
-        s3_client, s3_bucket, meta_type=enums.JsonFilename.STUDY_PERIODS.value
+        s3_client, s3_bucket, json_type=enums.JsonFilename.STUDY_PERIODS.value
     )
     if params := event["pathParameters"]:
         if "site" in params:

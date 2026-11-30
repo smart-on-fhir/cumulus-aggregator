@@ -236,7 +236,7 @@ def test_presigned_error_handling(mock_bucket):
 
 
 @pytest.mark.parametrize(
-    "site,study,data_package,version,metadata_type,target,extras",
+    "site,study,data_package,version,json_type,target,extras",
     [
         (
             mock_utils.EXISTING_SITE,
@@ -350,11 +350,11 @@ def test_presigned_error_handling(mock_bucket):
 )
 @time_machine.travel("2025-01-01", tick=False)
 def test_update_local_metadata(
-    mock_bucket, site, study, data_package, version, metadata_type, target, extras, mock_queue
+    mock_bucket, site, study, data_package, version, json_type, target, extras, mock_queue
 ):
     dp_id = f"{study}__{data_package}__{version}"
     manager = s3_manager.S3Manager(mock_sns_event(site, study, data_package, version))
-    if metadata_type == enums.JsonFilename.COLUMN_TYPES.value:
+    if json_type == enums.JsonFilename.COLUMN_TYPES.value:
         metadata = manager.types_metadata
     else:
         metadata = manager.metadata
@@ -365,20 +365,20 @@ def test_update_local_metadata(
     manager.update_local_metadata(
         key=target,
         site=site,
-        # value should be ignored except when metadata_type is COLUMN_TYPES and the key is column
+        # value should be ignored except when json_type is COLUMN_TYPES and the key is column
         value=value,
-        meta_type=metadata_type,
+        json_type=json_type,
         extra_items=extras,
     )
-    if metadata_type != enums.JsonFilename.COLUMN_TYPES.value:
+    if json_type != enums.JsonFilename.COLUMN_TYPES.value:
         assert original_types == manager.types_metadata
     else:
         assert original_types != manager.types_metadata
-    if metadata_type != enums.JsonFilename.TRANSACTIONS.value:
+    if json_type != enums.JsonFilename.TRANSACTIONS.value:
         assert original_transactions == manager.metadata
     else:
         assert original_transactions != manager.metadata
-    if metadata_type == enums.JsonFilename.COLUMN_TYPES.value:
+    if json_type == enums.JsonFilename.COLUMN_TYPES.value:
         assert study in metadata.keys()
         assert dp_id in metadata[study][data_package].keys()
         for extra in extras:
@@ -387,7 +387,7 @@ def test_update_local_metadata(
             assert metadata[study][data_package][dp_id]["columns"] == mock_columns
         else:
             assert metadata[study][data_package][dp_id]["columns"] != mock_columns
-    elif metadata_type == enums.JsonFilename.TRANSACTIONS.value:
+    elif json_type == enums.JsonFilename.TRANSACTIONS.value:
         assert site in metadata.keys()
         assert dp_id in metadata[site][study][data_package].keys()
         for extra in extras:

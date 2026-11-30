@@ -190,7 +190,7 @@ def merge_powersets(manager: s3_manager.S3Manager) -> None:
     manager.update_local_metadata(
         enums.ColumnTypesKeys.COLUMNS,
         value=column_dict,
-        meta_type=enums.JsonFilename.COLUMN_TYPES,
+        json_type=enums.JsonFilename.COLUMN_TYPES,
         extra_items={
             "total": int(df["cnt"][0]),
             "s3_path": f"s3://{manager.s3_bucket_name}/{manager.parquet_aggregate_key}",
@@ -199,10 +199,10 @@ def merge_powersets(manager: s3_manager.S3Manager) -> None:
     manager.update_local_metadata(
         enums.ColumnTypesKeys.LAST_DATA_UPDATE,
         value=column_dict,
-        meta_type=enums.JsonFilename.COLUMN_TYPES,
+        json_type=enums.JsonFilename.COLUMN_TYPES,
     )
     manager.write_local_metadata(
-        meta_type=enums.JsonFilename.COLUMN_TYPES,
+        json_type=enums.JsonFilename.COLUMN_TYPES,
     )
 
     # write out the aggregate and send a notification to the metadata queue
