@@ -13,7 +13,7 @@ def sites_handler(event, context):
     del context
     s3_bucket = os.environ.get("BUCKET_NAME")
     s3_client = boto3.client("s3")
-    site_data = functions.read_json_config(
+    site_data = functions.read_json(
         s3_client,
         s3_bucket,
         subfolder=enums.BucketPath.ADMIN,

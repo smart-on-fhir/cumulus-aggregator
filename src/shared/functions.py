@@ -100,12 +100,12 @@ def read_metadata(
     json_type: str = enums.JsonFilename.TRANSACTIONS,
 ):
     """Reads expected json files from the metadata folder"""
-    return read_json_config(
+    return read_json(
         s3_client, s3_bucket_name, subfolder=enums.BucketPath.META, json_type=json_type
     )
 
 
-def read_json_config(
+def read_json(
     s3_client,
     s3_bucket_name: str,
     *,
