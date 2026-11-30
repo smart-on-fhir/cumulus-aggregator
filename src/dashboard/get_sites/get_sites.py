@@ -22,6 +22,6 @@ def sites_handler(event, context):
     res = {}
     # we don't need to return the key, which maps to the login retrieval in secrets manager
     for value in site_data.values():
-        res[value["path"]] = value["display"]
+        res[value["path"]] = {"display": value["display"]}
     res = functions.http_response(200, res)
     return res
