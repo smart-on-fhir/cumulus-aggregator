@@ -438,3 +438,16 @@ def test_cast_filter(mock_db, mock_bucket):
     )
     assert """cast("nato" AS VARCHAR) != 'cumulus__none'""" in query
     assert """cast("nato" AS VARCHAR) = 'cumulus__none'""" in query
+
+
+@mock.patch(
+    "src.dashboard.get_chart_data.get_chart_data._get_table_cols", mock_get_table_cols_results
+)
+def test_quote_escaping(mock_db, mock_bucket):
+    query, _ = get_chart_data._build_query(
+        {"column": "nato"},
+        [""""greek:strEq:let's "try" """],
+        {"data_package_id": "test__cube__001"},
+    )
+    print(query)
+    assert 'LIKE \'let\'\'s ""try""' in query
