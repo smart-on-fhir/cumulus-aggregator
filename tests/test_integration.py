@@ -30,6 +30,7 @@ from src.shared import enums, functions
 from src.site_upload.cache_api import cache_api
 from src.site_upload.powerset_merge import powerset_merge
 from src.site_upload.process_flat import process_flat
+from src.site_upload.process_manifest import process_manifest
 from src.site_upload.process_upload import process_upload
 from src.site_upload.unzip_upload import unzip_upload
 from src.site_upload.update_metadata import update_metadata
@@ -144,13 +145,12 @@ def test_integration(
     # Upload prep
     # TODO: consider importing the library and using it to create a manifest
     with open(tmp_path / "manifest.toml", "w") as manifest_file:
-        manifest = {}
-        manifest["study_prefix"] = study
-        manifest["export_config"] = {}
+        manifest = {"study_prefix": study, "stages": {}}
         if upload_type == "flat":
-            manifest["export_config"]["flat_list"] = [data_package]
+            stage = {"tables": [{"name": f"{study}__{data_package}"}], "type": "export:flat"}
         else:
-            manifest["export_config"]["count_list"] = [data_package]
+            stage = {"tables": [{"name": f"{study}__{data_package}"}], "type": "export:counts"}
+        manifest["stages"]["stage"] = [stage]
         toml.dump(manifest, manifest_file)
     with zipfile.ZipFile(tmp_path / "upload.zip", "w") as upload_zip:
         upload_zip.write(upload_file, arcname=f"{data_package}.{upload_type}.parquet")
@@ -210,17 +210,16 @@ def test_integration(
     files = s3_client.list_objects_v2(Bucket=mock_utils.TEST_BUCKET, Prefix=enums.BucketPath.UPLOAD)
     keys = list(file["Key"] for file in files["Contents"])
     for key in keys:
-        if "manifest.toml" not in key:
-            upload_event = {
-                "Records": [
-                    {
-                        "awsRegion": "us-east-1",
-                        "Sns": {"Message": key},
-                    }
-                ]
-            }
-            upload_res = process_upload.process_upload_handler(upload_event, {})
-            assert upload_res["statusCode"] == 200
+        upload_event = {
+            "Records": [
+                {
+                    "awsRegion": "us-east-1",
+                    "Sns": {"Message": key},
+                }
+            ]
+        }
+        upload_res = process_upload.process_upload_handler(upload_event, {})
+        assert upload_res["statusCode"] == 200
     # We'll need to construct events from the moto sns mock message backend, which looks like this:
     # [(event_id, s3_key, event id, unused field, unused field)]
     # Then we'll pass to the appropriate handler based on type
@@ -241,14 +240,28 @@ def test_integration(
         assert merge_res["statusCode"] == 200
 
     elif upload_type == enums.UploadTypes.FLAT:
-        counts_sns = sns_backend.topics[mock_utils.TEST_PROCESS_FLAT_ARN].sent_notifications
-        counts_event = {
+        flat_sns = sns_backend.topics[mock_utils.TEST_PROCESS_FLAT_ARN].sent_notifications
+        flat_event = {
             "Records": [
-                {"Sns": {"TopicArn": mock_utils.TEST_PROCESS_FLAT_ARN, "Message": counts_sns[0][1]}}
+                {"Sns": {"TopicArn": mock_utils.TEST_PROCESS_FLAT_ARN, "Message": flat_sns[0][1]}}
             ]
         }
-        merge_res = process_flat.process_flat_handler(counts_event, {})
-        assert merge_res["statusCode"] == 200
+        flat_res = process_flat.process_flat_handler(flat_event, {})
+        assert flat_res["statusCode"] == 200
+
+    manifest_sns = sns_backend.topics[mock_utils.TEST_PROCESS_MANIFEST_ARN].sent_notifications
+    manifest_event = {
+        "Records": [
+            {
+                "Sns": {
+                    "TopicArn": mock_utils.TEST_PROCESS_MANIFEST_ARN,
+                    "Message": manifest_sns[0][1],
+                }
+            }
+        ]
+    }
+    manifest_res = process_manifest.process_manifest_handler(manifest_event, {})
+    assert manifest_res["statusCode"] == 200
 
     files = s3_client.list_objects_v2(Bucket=mock_utils.TEST_BUCKET)
     keys = list(file["Key"] for file in files["Contents"])
@@ -293,6 +306,7 @@ def test_integration(
                 expected_id = f"{study}__{data_package}__{version}"
             case enums.UploadTypes.FLAT:
                 expected_id = f"{study}__{data_package}__{site}__{version}"
+        print(dp_after)
         if not any(x["id"] == expected_id for x in dp_after):
             raise KeyError("Expected data package id not found")
     for dp in dp_after:
@@ -324,6 +338,7 @@ def test_integration(
                     "double",
                     "boolean",
                     "string",
+                    "unspecified",
                 )
                 if (
                     not (column.startswith("cnt") or column == "site")

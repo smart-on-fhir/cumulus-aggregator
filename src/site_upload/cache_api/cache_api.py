@@ -9,6 +9,37 @@ import boto3
 from shared import decorators, enums, functions
 
 
+def _upsert_user_col_descriptions(data_dict, col_dict, package_name) -> dict:
+    """Handle the merging of user defined data and athena dervied column types
+
+    This function does the following:
+        - Creates a list of columns for a data package from athena, with counts and types
+        - If a user has defined a data dictionary entry for that column, add those keys to
+          the column
+        - If a user has defined an override that matches the requested package, then apply
+          any keys over the defaults from the data dictionary
+
+    param data_dict: The user-defined data dictionary from a manifest
+    param col_dict: The column types dict cached from athena
+    param package_name: the requested resource to look up
+    """
+    for col_name in col_dict["columns"]:
+        if col_name != "cnt":
+            col_dict["columns"][col_name]["type"] = "unspecified"
+        # Then, for every bit of user defined metadata, we'll overwrite the column
+        # definition with the user defined data
+        if data_dict_col := data_dict.get(col_name, {}):
+            for k, v in data_dict_col.items():
+                if k == "overrides":
+                    continue
+                col_dict["columns"][col_name][k] = v
+            if overrides := data_dict_col.get("overrides"):
+                if override := overrides.get(package_name):
+                    for k, v in override.items():
+                        col_dict["columns"][col_name][k] = v
+    return col_dict
+
+
 def cache_data_packages(s3_client, s3_bucket_name: str, db: str):
     """Creates a cache of data package metadata information"""
     df = awswrangler.athena.read_sql_query(
@@ -21,50 +52,103 @@ def cache_data_packages(s3_client, s3_bucket_name: str, db: str):
         workgroup=os.environ.get("WORKGROUP_NAME"),
     )
     # this filters out system tables
-    data_packages = df[df["table_name"].str.contains("__")].iloc[:, 0]
+    existing_data_packages = df[df["table_name"].str.contains("__")].iloc[:, 0]
+
+    # We're going to create caches from two sources:
+    # - any uploaded study manifests
+    # - any columns we've detected in the aggregator database
+
+    # We'll do the manifest first. We're prepping this for the studies endpoint,
+    # which is hierarchical. so it will be easier to navigate when updating the
+    # data packages later
+    manifest_keys = functions.get_s3_keys(
+        s3_bucket_name=s3_bucket_name, prefix=enums.BucketPath.MANIFEST.value, s3_client=s3_client
+    )
+    manifest_keys = [x for x in manifest_keys if x.endswith(".json")]
+    manifest_metadata = {}
+    for key in manifest_keys:
+        manifest = functions.parse_s3_key(key)
+        if manifest.study not in manifest_metadata.keys():
+            manifest_metadata[manifest.study] = {}
+        manifest_metadata[manifest.study][manifest.version] = functions.get_s3_json_as_dict(
+            bucket=s3_bucket_name, key=key, s3_client=s3_client
+        )
+        # export steps may have table descriptions in them, so we'll scan through
+        # to add any we might find, and then drop the build stages entirely.
+        manifest_metadata[manifest.study][manifest.version]["tables"] = {}
+        for actions in (
+            manifest_metadata[manifest.study][manifest.version].get("stages", {}).values()
+        ):
+            for action in actions:
+                for table in action.get("tables", []):
+                    for k, v in table.items():
+                        manifest_metadata[manifest.study][manifest.version]["tables"][k] = v
+        manifest_metadata[manifest.study][manifest.version].pop("stages", None)
+
+    # now we're going to load up the column dict, and cross polinate this with the manifest
+    # metadata. we want to do the following:
+    # - for each column in column types, append the data dict keys if they exist
+    # - after this, update each column in the sites dict to include columns not mentioned
+    #   in the data dictionary
     column_types = functions.get_s3_json_as_dict(
         os.environ.get("BUCKET_NAME"),
         f"{enums.BucketPath.META.value}/{enums.JsonFilename.COLUMN_TYPES.value}.json",
     )
     dp_details = []
-    files = functions.get_s3_keys(s3_client, s3_bucket_name, enums.BucketPath.AGGREGATE.value)
+    aggregate_files = functions.get_s3_keys(
+        s3_client, s3_bucket_name, enums.BucketPath.AGGREGATE.value
+    )
+    aggregate_files = [(x, enums.BucketPath.AGGREGATE.value) for x in aggregate_files]
     flat_files = functions.get_s3_keys(s3_client, s3_bucket_name, enums.BucketPath.FLAT.value)
-    files += flat_files
-    for dp in list(data_packages):
-        if not any([f"/{dp}" in x for x in files]):
+    flat_files = [(x, enums.BucketPath.FLAT.value) for x in flat_files]
+    for key, subbucket in [*aggregate_files, *flat_files]:
+        # First, let's load the study metadata for each file
+        dp_meta = functions.parse_s3_key(key)
+        if dp_meta.get_tablename() not in list(existing_data_packages):
             continue
-        dp_detail = {}
-        dp_parts = dp.split("__")
-        dp_detail["study"] = dp_parts[0]
-        # if the data package has four elements, it's a flat table
-        if len(dp_parts) == 4:
-            dp_detail["name"] = "__".join([dp_parts[1], dp_parts[2]])
-        else:
-            dp_detail["name"] = dp_parts[1]
-        studies = column_types.get(dp_detail["study"], {"name": None})
-        dp_ids = studies.get(dp_detail["name"], None)
-        if dp_ids is None:  # pragma: no cover
-            continue
-        for dp_id in dp_ids:
-            if dp_id not in dp:
-                continue
 
-            metadata = functions.parse_s3_key(
-                functions.get_s3_key_from_path(dp_ids[dp_id]["s3_path"])
+        # We'll start assembling the entry for the data packages cache
+        dp_detail = {}
+        dp_detail["study"] = dp_meta.study
+        if any(dp_meta.get_tablename() in x[0] for x in flat_files):
+            dp_detail["name"] = "__".join([dp_meta.data_package, dp_meta.site])
+        elif any(dp_meta.get_tablename() in x[0] for x in aggregate_files):
+            dp_detail["name"] = dp_meta.data_package
+        # This logic produced some nasty bugs, so if something changes again in filenames
+        # we'll just exit early in a test workflow.
+        else:  # pragma: no cover
+            raise Exception(
+                f"{dp_meta.get_tablename()} not found in S3 files. Check filename construction."
             )
+
+        # We'll then get the matching data from the col types dict
+        col_types_studies = column_types.get(dp_detail["study"], {})
+        col_types_studies = col_types_studies.get(dp_detail["name"], {})
+
+        # for every column in the column types, we'll add its details to the
+        # data packages dict
+        for dp in col_types_studies:
             dp_dict = {
                 **dp_detail,
-                **dp_ids[dp_id],
-                "version": metadata.version,
-                "id": f"{metadata.study}__{metadata.data_package}__{metadata.version}",
+                **col_types_studies[dp],
+                "version": dp_meta.version,
+                "id": f"{dp_meta.study}__{dp_meta.data_package}__{dp_meta.version}",
             }
-            if "__flat" in dp_dict["s3_path"]:
-                dp_dict["site"] = metadata.site
+            if any(dp_meta.get_tablename() in x[0] for x in flat_files):
+                dp_dict["site"] = dp_meta.site
                 dp_dict["type"] = "flat"
                 dp_dict["id"] = (
-                    f"{metadata.study}__{metadata.data_package}__"
-                    f"{metadata.site}__{metadata.version}"
+                    f"{dp_meta.study}__{dp_meta.data_package}__{dp_meta.site}__{dp_meta.version}"
                 )
+            # We'll fetch the data dictionary from the manifest and then upsert over the column data
+            data_dict = (
+                manifest_metadata.get(dp_meta.study, {})
+                .get(dp_meta.version, {})
+                .get("data_dictionary", {})
+                .get("fields", {})
+            )
+            dp_dict = _upsert_user_col_descriptions(data_dict, dp_dict, dp_meta.data_package)
+
             dp_details.append(dp_dict)
     s3_client.put_object(
         Bucket=s3_bucket_name,
@@ -72,43 +156,44 @@ def cache_data_packages(s3_client, s3_bucket_name: str, db: str):
         Body=json.dumps(dp_details, indent=2),
     )
 
-    # TODO: move the above into the following study-level endpoint
-    manifest_keys = functions.get_s3_keys(
-        s3_bucket_name=s3_bucket_name, prefix=enums.BucketPath.MANIFEST.value, s3_client=s3_client
-    )
-    manifest_keys = [x for x in manifest_keys if x.endswith(".json")]
-    studies = {}
-    for key in manifest_keys:
-        dp = functions.parse_s3_key(key)
-        if dp.study not in studies.keys():
-            studies[dp.study] = {}
-        studies[dp.study][dp.version] = functions.get_s3_json_as_dict(
-            bucket=s3_bucket_name, key=key, s3_client=s3_client
-        )
-        # For now, we'll exclude the build stages, but we may pull it back in the future
-        # if we have a use case for it.
-        studies[dp.study][dp.version].pop("stages", None)
-    s3_client.put_object(
-        Bucket=s3_bucket_name,
-        Key=f"{enums.BucketPath.CACHE.value}/{enums.JsonFilename.STUDIES.value}.json",
-        Body=json.dumps(studies, indent=2),
-    )
 
-
-def _get_metadata_from_table(table: dict, study_cols: dict, dp: dict, data_dict: dict) -> dict:
-    output = {"description": table["description"], "columns": {}}
+def _get_metadata_from_tables(
+    manifest: dict,
+    study_column_types: dict,
+    version: str,
+    site_info: dict,
+) -> dict:
+    """Processes tables derived from a manifest into a flattened col dict using the column types"""
+    data_dict = manifest.get("data_dictionary", {})
+    output = {}
     # Note: we can't use dp.data_package here - we have the manifest, not
     # a path to a file
-
-    table_cols = study_cols[table["name"].split("__")[1]][f"{table['name']}__{dp.version}"][
-        "columns"
-    ]
-    for col, details in table_cols.items():
-        output["columns"][col] = table_cols[col]
-        col_type = next((x for x in data_dict if x["name"] == col), {})
-        for key in col_type:
-            output["columns"][col][key] = col_type[key]
-    return output
+    output = {}
+    for stage in manifest.get("stages", []):
+        for action in manifest["stages"][stage]:
+            for manifest_table in action.get("tables", {}):
+                if action.get("type") == "export:flat":
+                    # We don't know which site to expect as the upload, so we'll just create
+                    # an entry for each site in a network and check all of them
+                    table_names = [
+                        f"{manifest_table['name']}__{x['path']}__{version}"
+                        for x in site_info.values()
+                    ]
+                else:
+                    table_names = [f"{manifest_table['name']}__{version}"]
+                for table_name in table_names:
+                    # let's get either the package name for an aggregate, or a package name
+                    # with the site for a flat file
+                    package_name = "__".join(table_name.split("__")[1:-1])
+                    table_column_types = study_column_types.get(package_name, {}).get(
+                        table_name, {}
+                    )
+                    if table_column_types != {}:
+                        columns = _upsert_user_col_descriptions(
+                            data_dict.copy(), table_column_types, manifest_table["name"]
+                        )["columns"]
+                        output[table_name] = columns
+    return output.copy()
 
 
 def cache_study_data(s3_client, s3_bucket_name: str, db: str) -> None:
@@ -130,10 +215,11 @@ def cache_study_data(s3_client, s3_bucket_name: str, db: str) -> None:
         dp = functions.parse_s3_key(key)
         if dp.study not in studies.keys():
             studies[dp.study] = {}
-        study_cols = column_types[dp.study]
+        study_column_types = column_types[dp.study]
         manifest = functions.get_s3_json_as_dict(
             bucket=s3_bucket_name, key=key, s3_client=s3_client
         )
+
         owning_site_info = next(
             (
                 site_info[x]
@@ -146,17 +232,10 @@ def cache_study_data(s3_client, s3_bucket_name: str, db: str) -> None:
             manifest["study_owner_display"] = display
         else:  # pragma: no cover
             manifest["study_owner_display"] = manifest["study_owner"]
-        # we'll flatten the manifest table metadata for the api
-        manifest["tables"] = {}
-        for stage in manifest.get("stages", []):
-            for action in manifest["stages"][stage]:
-                if "tables" in action.keys():
-                    for table in action["tables"]:
-                        if isinstance(table, dict):
-                            manifest["tables"][table["name"]] = _get_metadata_from_table(
-                                table, study_cols, dp, manifest.get("data_dictionary", {})
-                            )
-
+        # we'll flatten the manifest table metadata and combine it with the column_types for the api
+        manifest["columns"] = _get_metadata_from_tables(
+            manifest, study_column_types, dp.version, site_info
+        )
         manifest.pop("stages", None)
         studies[dp.study][dp.version] = manifest
     s3_client.put_object(
@@ -169,6 +248,10 @@ def cache_study_data(s3_client, s3_bucket_name: str, db: str) -> None:
 def cache_api_data(s3_client, s3_bucket_name: str, db: str, target: str) -> None:
     """Performs caching of API data"""
     if target == enums.JsonFilename.DATA_PACKAGES.value:
+        # we have two different methods here doing something similar but shaping data in two ways:
+        #   - A list of columns
+        #   - A nested hierarchy of columns
+        # The dashboard currently uses the former but may use the latter in the future
         cache_data_packages(s3_client, s3_bucket_name, db)
         cache_study_data(s3_client, s3_bucket_name, db)
     else:
