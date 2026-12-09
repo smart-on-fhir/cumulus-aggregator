@@ -85,7 +85,7 @@ def cache_data_packages(s3_client, s3_bucket_name: str, db: str):
                         manifest_metadata[manifest.study][manifest.version]["tables"][k] = v
         manifest_metadata[manifest.study][manifest.version].pop("stages", None)
 
- # now we're going to load up the column dict, and cross pollinate this with the manifest
+    # now we're going to load up the column dict, and cross pollinate this with the manifest
     # metadata. we want to do the following:
     # - for each column in column types, append the data dict keys if they exist
     # - after this, update each column in the sites dict to include columns not mentioned
