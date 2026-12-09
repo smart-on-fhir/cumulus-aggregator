@@ -306,7 +306,6 @@ def test_integration(
                 expected_id = f"{study}__{data_package}__{version}"
             case enums.UploadTypes.FLAT:
                 expected_id = f"{study}__{data_package}__{site}__{version}"
-        print(dp_after)
         if not any(x["id"] == expected_id for x in dp_after):
             raise KeyError("Expected data package id not found")
     for dp in dp_after:
