@@ -45,6 +45,16 @@ from tests import mock_utils
                 "study_prefix": mock_utils.EXISTING_STUDY,
                 "description": "version 099 of study",
                 "study_owner": mock_utils.EXISTING_SITE,
+                "data_dictionary": {
+                    "fields": {
+                        "age": {"display": "default value", "type": "string"},
+                        "gender": {
+                            "display": "this should be overriden",
+                            "type": "string",
+                            "overrides": {"encounter": {"display": "overriden value"}},
+                        },
+                    }
+                },
             },
         ),
         # This should get discarded as a non-manifest, so the
@@ -58,12 +68,21 @@ from tests import mock_utils
                 "study_prefix": mock_utils.EXISTING_STUDY,
                 "description": "version 099 of study",
                 "study_owner": mock_utils.EXISTING_SITE,
+                "data_dictionary": {
+                    "fields": {
+                        "age": {"display": "default value", "type": "string"},
+                        "gender": {
+                            "display": "this should be overriden",
+                            "type": "string",
+                            "overrides": {"encounter": {"display": "overriden value"}},
+                        },
+                    }
+                },
             },
         ),
     ],
 )
 def test_process_manifest(mock_bucket, tmp_path, filename, study, site, version, expected):
-    print(tmp_path)
     dp_meta = functions.PackageMetadata(
         study=study,
         site=site,

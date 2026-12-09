@@ -93,6 +93,16 @@ def _init_mock_data(s3_client, bucket, study, data_package, version, site):
             "study_owner": site,
             "study_prefix": study,
             "description": f"version {version} of {study}",
+            "data_dictionary": {
+                "fields": {
+                    "age": {"display": "default value", "type": "string"},
+                    "gender": {
+                        "display": "this should be overriden",
+                        "type": "string",
+                        "overrides": {"encounter": {"display": "overriden value"}},
+                    },
+                }
+            },
         },
     )
 

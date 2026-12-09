@@ -47,6 +47,7 @@ def test_cache_api_handler(mocker, mock_bucket, subject, source, message, mock_r
                 "table_name": [
                     "study__encounter__098",
                     "study__encounter__099",
+                    "other_study__encounter__099",
                     "nonexistent_study__encounter__099",
                 ]
             }
@@ -62,7 +63,7 @@ def test_cache_api_data(mock_bucket):
         mock_utils.MOCK_ENV["GLUE_DB_NAME"],
         enums.JsonFilename.DATA_PACKAGES.value,
     )
-    cache = json.loads(
+    data_packages = json.loads(
         s3_client.get_object(
             Bucket=s3_bucket_name,
             Key=f"{enums.BucketPath.CACHE.value}/{enums.JsonFilename.DATA_PACKAGES.value}.json",
@@ -70,17 +71,45 @@ def test_cache_api_data(mock_bucket):
         .read()
         .decode("UTF-8")
     )
-    assert cache == [
+    assert data_packages == [
+        {
+            "study": "other_study",
+            "name": "encounter",
+            "column_types_format_version": "3",
+            "columns": {
+                "cnt": {"type": "integer"},
+                "gender": {
+                    "type": "string",
+                    "distinct_values_count": 10,
+                    "display": "overriden value",
+                },
+                "age": {"type": "string", "distinct_values_count": 10, "display": "default value"},
+                "race_display": {"type": "unspecified", "distinct_values_count": 10},
+                "site": {"type": "unspecified", "distinct_values_count": 10},
+            },
+            "last_data_update": "2023-02-24T15:08:07.771080+00:00",
+            "s3_path": (
+                "aggregates/other_study/other_study__encounter/other_study__encounter__099"
+                "/other_study__encounter__aggregate.parquet"
+            ),
+            "total": 2000,
+            "id": "other_study__encounter__099",
+            "version": "099",
+        },
         {
             "study": "study",
             "name": "encounter",
             "column_types_format_version": "3",
             "columns": {
                 "cnt": {"type": "integer"},
-                "gender": {"type": "string", "distinct_values_count": 10},
-                "age": {"type": "integer", "distinct_values_count": 10},
-                "race_display": {"type": "string", "distinct_values_count": 10},
-                "site": {"type": "string", "distinct_values_count": 10},
+                "gender": {
+                    "type": "string",
+                    "distinct_values_count": 10,
+                    "display": "overriden value",
+                },
+                "age": {"type": "string", "distinct_values_count": 10, "display": "default value"},
+                "race_display": {"type": "unspecified", "distinct_values_count": 10},
+                "site": {"type": "unspecified", "distinct_values_count": 10},
             },
             "last_data_update": "2023-02-24T15:08:07.771080+00:00",
             "s3_path": (
@@ -89,7 +118,7 @@ def test_cache_api_data(mock_bucket):
             "total": 1000,
             "id": "study__encounter__099",
             "version": "099",
-        }
+        },
     ]
 
 
@@ -117,29 +146,20 @@ def test_cache_study_data(mock_bucket):
                 ]
             },
             "study_owner": "princeton_plainsboro_teaching_hospital",
-            "data_dictionary": [
-                {
-                    "name": "cnt",
+            "data_dictionary": {
+                "cnt": {
                     "display": "Count",
                     "description": "A count of records matching the table definitions",
                     "details": "",
                     "type": "integer",
                 },
-                {
-                    "name": "gender",
+                "gender": {
                     "display": "Gender",
                     "description": "The patient's gender",
                     "details": "Corresponds to http://hl7.org/fhir/ValueSet/administrative-gender",
                     "type": "string",
                 },
-                {
-                    "name": "race_display",
-                    "display": "Race",
-                    "description": "The race the patient identified as",
-                    "details": "Corresponds to http://hl7.org/fhir/us/core/StructureDefinition/us-core-race",
-                    "type": "string",
-                },
-            ],
+            },
         },
     )
     cache_api.cache_study_data(
@@ -161,8 +181,18 @@ def test_cache_study_data(mock_bucket):
                 "study_owner": "st_elsewhere",
                 "study_prefix": "other_study",
                 "description": "version 099 of other_study",
+                "data_dictionary": {
+                    "fields": {
+                        "age": {"display": "default value", "type": "string"},
+                        "gender": {
+                            "display": "this should be overriden",
+                            "type": "string",
+                            "overrides": {"encounter": {"display": "overriden value"}},
+                        },
+                    }
+                },
                 "study_owner_display": "Saint Elsewhere",
-                "tables": {},
+                "columns": {},
             }
         },
         "study": {
@@ -170,60 +200,39 @@ def test_cache_study_data(mock_bucket):
                 "study_prefix": "study",
                 "description": "latest version",
                 "study_owner": "princeton_plainsboro_teaching_hospital",
-                "data_dictionary": [
-                    {
-                        "name": "cnt",
+                "data_dictionary": {
+                    "cnt": {
                         "display": "Count",
                         "description": "A count of records matching the table definitions",
                         "details": "",
                         "type": "integer",
                     },
-                    {
-                        "name": "gender",
+                    "gender": {
                         "display": "Gender",
                         "description": "The patient's gender",
                         "details": "Corresponds to http://hl7.org/fhir/ValueSet/administrative-gender",
                         "type": "string",
                     },
-                    {
-                        "name": "race_display",
-                        "display": "Race",
-                        "description": "The race the patient identified as",
-                        "details": "Corresponds to http://hl7.org/fhir/us/core/StructureDefinition/us-core-race",
-                        "type": "string",
-                    },
-                ],
+                },
                 "study_owner_display": "Princeton Plainsboro Teaching Hospital",
-                "tables": {
-                    "study__encounter": {
-                        "description": "A test table",
-                        "columns": {
-                            "cnt": {
-                                "type": "integer",
-                                "name": "cnt",
-                                "display": "Count",
-                                "description": "A count of records matching the table definitions",
-                                "details": "",
-                            },
-                            "gender": {
-                                "type": "string",
-                                "distinct_values_count": 10,
-                                "name": "gender",
-                                "display": "Gender",
-                                "description": "The patient's gender",
-                                "details": "Corresponds to http://hl7.org/fhir/ValueSet/administrative-gender",
-                            },
-                            "age": {"type": "integer", "distinct_values_count": 10},
-                            "race_display": {
-                                "type": "string",
-                                "distinct_values_count": 10,
-                                "name": "race_display",
-                                "display": "Race",
-                                "description": "The race the patient identified as",
-                                "details": "Corresponds to http://hl7.org/fhir/us/core/StructureDefinition/us-core-race",
-                            },
-                            "site": {"type": "string", "distinct_values_count": 10},
+                "columns": {
+                    "study__encounter__099": {
+                        "cnt": {
+                            "type": "integer",
+                            "display": "Count",
+                            "description": "A count of records matching the table definitions",
+                            "details": "",
                         },
+                        "gender": {
+                            "type": "string",
+                            "distinct_values_count": 10,
+                            "display": "Gender",
+                            "description": "The patient's gender",
+                            "details": "Corresponds to http://hl7.org/fhir/ValueSet/administrative-gender",
+                        },
+                        "age": {"type": "unspecified", "distinct_values_count": 10},
+                        "race_display": {"type": "unspecified", "distinct_values_count": 10},
+                        "site": {"type": "unspecified", "distinct_values_count": 10},
                     }
                 },
             }
