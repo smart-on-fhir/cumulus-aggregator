@@ -13,10 +13,10 @@ jobs:
     name: unit tests
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Set up Python 
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -40,7 +40,7 @@ jobs:
           coverage report -m --skip-covered
       - name: Generate coverage report
         if: github.ref != 'refs/heads/main'
-        uses: orgoro/coverage@v3.2
+        uses: orgoro/coverage@v3.3.1
         with:
             coverageFile: coverage.xml
             token: ${{ secrets.GITHUB_TOKEN }}
@@ -51,9 +51,9 @@ jobs:
   lint:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Python 
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Install linters
