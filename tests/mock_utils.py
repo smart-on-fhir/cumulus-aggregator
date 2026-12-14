@@ -282,7 +282,7 @@ def get_mock_column_types_metadata():
                     "site": EXISTING_SITE,
                     "id": (
                         f"{OTHER_STUDY}__{EXISTING_FLAT_DATA_P}__"
-                        f"{EXISTING_VERSION}__{EXISTING_SITE}"
+                        f"{EXISTING_SITE}__{EXISTING_VERSION}"
                     ),
                     "type": "flat",
                 },
