@@ -45,7 +45,9 @@ def update_column_type_metadata(bucket: str, client):
             output[study].setdefault(data_package, {})
             output[study][data_package].setdefault(version, {})
             output[study][data_package][version]["column_types_format_version"] = "3"
-            output[study][data_package][version]["columns"] = type_dict
+            output[study][data_package][version]["columns"] = {}
+            for k, v in type_dict.items():
+                output[study][data_package][version][k.lower()] = v
             output[study][data_package][version]["last_data_update"] = (
                 resource["LastModified"].now().isoformat()
             )
