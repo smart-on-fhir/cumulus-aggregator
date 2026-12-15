@@ -81,8 +81,13 @@ def cache_data_packages(s3_client, s3_bucket_name: str, db: str):
         ):
             for action in actions:
                 for table in action.get("tables", []):
-                    for k, v in table.items():
-                        manifest_metadata[manifest.study][manifest.version]["tables"][k] = v
+                    if isinstance(table, str):
+                        manifest_metadata[manifest.study][manifest.version]["tables"]["name"] = (
+                            table
+                        )
+                    else:
+                        for k, v in table.items():
+                            manifest_metadata[manifest.study][manifest.version]["tables"][k] = v
         manifest_metadata[manifest.study][manifest.version].pop("stages", None)
 
     # now we're going to load up the column dict, and cross pollinate this with the manifest
@@ -124,32 +129,31 @@ def cache_data_packages(s3_client, s3_bucket_name: str, db: str):
         # We'll then get the matching data from the col types dict
         col_types_studies = column_types.get(dp_detail["study"], {})
         col_types_studies = col_types_studies.get(dp_detail["name"], {})
-
+        table_cols = col_types_studies[dp_meta.get_tablename()]
         # for every column in the column types, we'll add its details to the
         # data packages dict
-        for dp in col_types_studies:
-            dp_dict = {
-                **dp_detail,
-                **col_types_studies[dp],
-                "version": dp_meta.version,
-                "id": f"{dp_meta.study}__{dp_meta.data_package}__{dp_meta.version}",
-            }
-            if any(dp_meta.get_tablename() in x[0] for x in flat_files):
-                dp_dict["site"] = dp_meta.site
-                dp_dict["type"] = "flat"
-                dp_dict["id"] = (
-                    f"{dp_meta.study}__{dp_meta.data_package}__{dp_meta.site}__{dp_meta.version}"
-                )
-            # We'll fetch the data dictionary from the manifest and then upsert over the column data
-            data_dict = (
-                manifest_metadata.get(dp_meta.study, {})
-                .get(dp_meta.version, {})
-                .get("data_dictionary", {})
-                .get("fields", {})
+        dp_dict = {
+            **dp_detail,
+            **table_cols,
+            "version": dp_meta.version,
+            "id": f"{dp_meta.study}__{dp_meta.data_package}__{dp_meta.version}",
+        }
+        if any(dp_meta.get_tablename() in x[0] for x in flat_files):
+            dp_dict["site"] = dp_meta.site
+            dp_dict["type"] = "flat"
+            dp_dict["id"] = (
+                f"{dp_meta.study}__{dp_meta.data_package}__{dp_meta.site}__{dp_meta.version}"
             )
-            dp_dict = _upsert_user_col_descriptions(data_dict, dp_dict, dp_meta.data_package)
+        # We'll fetch the data dictionary from the manifest and then upsert over the column data
+        data_dict = (
+            manifest_metadata.get(dp_meta.study, {})
+            .get(dp_meta.version, {})
+            .get("data_dictionary", {})
+            .get("fields", {})
+        )
+        dp_dict = _upsert_user_col_descriptions(data_dict, dp_dict, dp_meta.data_package)
 
-            dp_details.append(dp_dict)
+        dp_details.append(dp_dict)
     s3_client.put_object(
         Bucket=s3_bucket_name,
         Key=f"{enums.BucketPath.CACHE.value}/{enums.JsonFilename.DATA_PACKAGES.value}.json",
@@ -182,6 +186,7 @@ def _get_metadata_from_tables(
                 else:
                     table_names = [f"{manifest_table['name']}__{version}"]
                 for table_name in table_names:
+                    output[table_name] = {}
                     # let's get either the package name for an aggregate, or a package name
                     # with the site for a flat file
                     package_name = "__".join(table_name.split("__")[1:-1])
@@ -192,7 +197,9 @@ def _get_metadata_from_tables(
                         columns = _upsert_user_col_descriptions(
                             data_dict.copy(), table_column_types, manifest_table["name"]
                         )["columns"]
-                        output[table_name] = columns
+                        output[table_name]["columns"] = columns
+                    if description := manifest_table.get("description"):
+                        output[table_name]["description"] = description
     return output.copy()
 
 
@@ -233,7 +240,7 @@ def cache_study_data(s3_client, s3_bucket_name: str, db: str) -> None:
         else:  # pragma: no cover
             manifest["study_owner_display"] = manifest["study_owner"]
         # we'll flatten the manifest table metadata and combine it with the column_types for the api
-        manifest["columns"] = _get_metadata_from_tables(
+        manifest["tables"] = _get_metadata_from_tables(
             manifest, study_column_types, dp.version, site_info
         )
         manifest.pop("stages", None)

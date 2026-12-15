@@ -80,6 +80,7 @@ def reset_data_package_cache(bucket, db):
         os.environ["BUCKET_NAME"] = bucket
         cache_api.cache_api_data(s3_client, bucket, db, enums.JsonFilename.DATA_PACKAGES.value)
     except AttributeError as e:
+        # Adding the symlink to shared may have resolved this error, but just in case.
         print(e)
         print("".join(traceback.format_exception(e)))
         print(
