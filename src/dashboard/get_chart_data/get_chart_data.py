@@ -5,6 +5,7 @@ This is intended to provide an implementation of the logic described in docs/api
 import logging
 import os
 import pathlib
+import re
 import urllib
 
 import awswrangler
@@ -85,6 +86,7 @@ INLINE_FILTERS = (
 # This set of filters (i.e. all the string/null filters) are suitable to be run against
 # table slices where we are looking at explict source nulls without having to worry
 # about type issues
+
 NONE_FILTERS = (
     "strEq",
     "strContains",
@@ -109,6 +111,21 @@ NONE_FILTERS = (
     "isNotNull",
     "isNull",
 )
+
+# filters relying on regex from external sources need to have their values escaped so that
+# queries run successfully - except for the 'matches' filters, which are expecting a user to
+# pass in regex directly
+
+REGEX_FILTERS = [
+    "strEqCI",
+    "strContainsCI",
+    "strStartsWithCI",
+    "strEndsWithCI",
+    "strNotEqCI",
+    "strNotContainsCI",
+    "strNotStartsWithCI",
+    "strNotEndsWithCI",
+]
 
 
 def _get_table_cols(dp_id: str) -> list:
@@ -171,7 +188,10 @@ def _build_query(
             if filter_config[1] in INLINE_FILTERS:
                 params = {"data": filter_config[0], "filter_type": filter_config[1]}
                 if len(filter_config) == 3:
-                    params["bound"] = filter_config[2]
+                    if filter_config[1] in REGEX_FILTERS:
+                        params["bound"] = re.escape(filter_config[2])
+                    else:
+                        params["bound"] = filter_config[2]
                 config_params.append(params)
                 if filter_config[1] in NONE_FILTERS or filter_config[0] != query_params["column"]:
                     if params.get("bound", "").casefold() == "none" or filter_config[1] in [

@@ -5,7 +5,6 @@
     'strNotStartsWithCI','strNotEndsWithCI','notMatchesCI'] -%}
 
 {%- macro render_filter( data, filter_type, bound) -%}
-    {#- TODO: replace all LIKE filters with regexp() calls -#}
     {#- Sting filters -#}
     {%- if filter_type == 'strEq' -%}
 CAST("{{ data }}" AS VARCHAR) LIKE '{{ bound }}'
