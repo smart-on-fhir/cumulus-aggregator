@@ -27,11 +27,11 @@ regexp_like(CAST("{{ data }}" AS VARCHAR), '(?i){{ bound }}$')
 {%- elif filter_type == 'matchesCI' -%}
 regexp_like(CAST("{{ data }}" AS VARCHAR), '(?i){{ bound }}')
 {%- elif filter_type == 'strNotEq' -%}
-NOT regexp_like(CAST("{{ data }}" AS VARCHAR),'^{{ bound }}$')
+NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '^{{ bound }}$')
 {%- elif filter_type == 'strNotContains' -%}
 NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}')
 {%- elif filter_type == 'strNotStartsWith' -%}
-NOT regexp_like(CAST("{{ data }}" AS VARCHAR),'^{{ bound }}')
+NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '^{{ bound }}')
 {%- elif filter_type == 'strNotEndsWith' -%}
 NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}$')
 {%- elif filter_type == 'notMatches' -%}
