@@ -87,7 +87,7 @@ INLINE_FILTERS = (
 # table slices where we are looking at explict source nulls without having to worry
 # about type issues
 
-NONE_FILTERS = (
+NONE_FILTERS = [
     "strEq",
     "strContains",
     "strStartsWith",
@@ -110,21 +110,16 @@ NONE_FILTERS = (
     "notMatchesCI",
     "isNotNull",
     "isNull",
-)
+]
 
 # filters relying on regex from external sources need to have their values escaped so that
 # queries run successfully - except for the 'matches' filters, which are expecting a user to
-# pass in regex directly
+# pass in regex directly, and the None filters, which don't use these params
 
 REGEX_FILTERS = [
-    "strEqCI",
-    "strContainsCI",
-    "strStartsWithCI",
-    "strEndsWithCI",
-    "strNotEqCI",
-    "strNotContainsCI",
-    "strNotStartsWithCI",
-    "strNotEndsWithCI",
+    x
+    for x in NONE_FILTERS
+    if x not in ["isNull", "isNotNull", "matches", "matchesCI", "notMatches", "notMatchesCI"]
 ]
 
 

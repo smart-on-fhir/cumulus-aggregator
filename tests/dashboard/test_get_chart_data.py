@@ -449,7 +449,8 @@ def test_quote_escaping(mock_db, mock_bucket):
         [""""greek:strEq:let's "try" """],
         {"data_package_id": "test__cube__001"},
     )
-    assert 'LIKE \'let\'\'s ""try""' in query
+    print(query)
+    assert r'''regexp_like(CAST("""greek" AS VARCHAR), '^let''s\ ""try""\ $')''' in query
 
 
 @mock.patch(
