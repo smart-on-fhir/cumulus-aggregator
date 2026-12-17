@@ -5,16 +5,15 @@
     'strNotStartsWithCI','strNotEndsWithCI','notMatchesCI'] -%}
 
 {%- macro render_filter( data, filter_type, bound) -%}
-    {#- TODO: replace all LIKE filters with regexp() calls -#}
     {#- Sting filters -#}
-    {%- if filter_type == 'strEq' -%}
-CAST("{{ data }}" AS VARCHAR) LIKE '{{ bound }}'
+{%- if filter_type == 'strEq' -%}
+regexp_like(CAST("{{ data }}" AS VARCHAR), '^{{ bound }}$')
 {%- elif filter_type == 'strContains' -%}
-CAST("{{ data }}" AS VARCHAR) LIKE '%{{ bound }}%'
+regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}')
 {%- elif filter_type == 'strStartsWith' -%}
-CAST("{{ data }}" AS VARCHAR) LIKE '{{ bound }}%'
+regexp_like(CAST("{{ data }}" AS VARCHAR), '^{{ bound }}')
 {%- elif filter_type == 'strEndsWith' -%}
-CAST("{{ data }}" AS VARCHAR) LIKE '%{{ bound }}'
+regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}$')
 {%- elif filter_type == 'matches' -%}
 regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}')
 {%- elif filter_type == 'strEqCI' -%}
@@ -28,13 +27,13 @@ regexp_like(CAST("{{ data }}" AS VARCHAR), '(?i){{ bound }}$')
 {%- elif filter_type == 'matchesCI' -%}
 regexp_like(CAST("{{ data }}" AS VARCHAR), '(?i){{ bound }}')
 {%- elif filter_type == 'strNotEq' -%}
-CAST("{{ data }}" AS VARCHAR) NOT LIKE '{{ bound }}'
+NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '^{{ bound }}$')
 {%- elif filter_type == 'strNotContains' -%}
-CAST("{{ data }}" AS VARCHAR) NOT LIKE '%{{ bound }}%'
+NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}')
 {%- elif filter_type == 'strNotStartsWith' -%}
-CAST("{{ data }}" AS VARCHAR) NOT LIKE '{{ bound }}%'
+NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '^{{ bound }}')
 {%- elif filter_type == 'strNotEndsWith' -%}
-CAST("{{ data }}" AS VARCHAR) NOT LIKE '%{{ bound }}'
+NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}$')
 {%- elif filter_type == 'notMatches' -%}
 NOT regexp_like(CAST("{{ data }}" AS VARCHAR), '{{ bound }}')
 {%- elif filter_type == 'strNotEqCI' -%}

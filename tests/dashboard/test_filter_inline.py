@@ -11,25 +11,25 @@ import pytest
         (
             ["col:strEq:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE 'str'
+                    regexp_like(CAST("col" AS VARCHAR), '^str$')
                 )""",
         ),
         (
             ["col:strContains:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE '%str%'
+                    regexp_like(CAST("col" AS VARCHAR), 'str')
                 )""",
         ),
         (
             ["col:strStartsWith:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE 'str%'
+                    regexp_like(CAST("col" AS VARCHAR), '^str')
                 )""",
         ),
         (
             ["col:strEndsWith:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE '%str'
+                    regexp_like(CAST("col" AS VARCHAR), 'str$')
                 )""",
         ),
         (
@@ -71,25 +71,25 @@ import pytest
         (
             ["col:strNotEq:str"],
             """ (
-                    CAST("col" AS VARCHAR) NOT LIKE 'str'
+                    NOT regexp_like(CAST("col" AS VARCHAR), '^str$')
                 )""",
         ),
         (
             ["col:strNotContains:str"],
             """ (
-                    CAST("col" AS VARCHAR) NOT LIKE '%str%'
+                    NOT regexp_like(CAST("col" AS VARCHAR), 'str')
                 )""",
         ),
         (
             ["col:strNotStartsWith:str"],
             """ (
-                    CAST("col" AS VARCHAR) NOT LIKE 'str%'
+                    NOT regexp_like(CAST("col" AS VARCHAR), '^str')
                 )""",
         ),
         (
             ["col:strNotEndsWith:str"],
             """ (
-                    CAST("col" AS VARCHAR) NOT LIKE '%str'
+                    NOT regexp_like(CAST("col" AS VARCHAR), 'str$')
                 )""",
         ),
         (
@@ -348,7 +348,7 @@ import pytest
         (
             ["col:strEq:str", "col:strEqCI:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE 'str'
+                    regexp_like(CAST("col" AS VARCHAR), '^str$')
                 )OR  (
                     regexp_like(CAST("col" AS VARCHAR), '(?i)^str$')
                 )""",
@@ -356,16 +356,16 @@ import pytest
         (
             ["col:strEq:str,col:strEqCI:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE 'str'
+                    regexp_like(CAST("col" AS VARCHAR), '^str$')
                     AND regexp_like(CAST("col" AS VARCHAR), '(?i)^str$')
                 )""",
         ),
         (
             ["col:strEq:str", "col:strEq:str,col:strEqCI:str"],
             """ (
-                    CAST("col" AS VARCHAR) LIKE 'str'
+                    regexp_like(CAST("col" AS VARCHAR), '^str$')
                 )OR  (
-                    CAST("col" AS VARCHAR) LIKE 'str'
+                    regexp_like(CAST("col" AS VARCHAR), '^str$')
                     AND regexp_like(CAST("col" AS VARCHAR), '(?i)^str$')
                 )""",
         ),
