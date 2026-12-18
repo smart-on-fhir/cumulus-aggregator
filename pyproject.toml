@@ -37,7 +37,7 @@ classifiers = [
 requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
-[project.optional-dependencies]
+[dependency-groups]
 test = [
     "coverage >=7.3.1",
     "duckdb >= 1.4.1",
