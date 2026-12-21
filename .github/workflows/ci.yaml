@@ -10,7 +10,7 @@ on:
       - 'docs/**'
 jobs:
   unittest:
-    uses: smart-on-fhir/smart-actions/.github/workflows/unit-testing-template.yaml@mashour/submodules
+    uses: smart-on-fhir/smart-actions/.github/workflows/unit-testing-template.yaml@main
     permissions:
       contents: read
       pull-requests: write
