@@ -10,7 +10,7 @@ on:
       - 'docs/**'
 jobs:
   unittest:
-    uses: smart-on-fhir/smart-actions/.github/workflows/unit-testing-template.yaml@main
+    uses: smart-on-fhir/smart-actions/.github/workflows/unit-testing-template.yaml@mashour/submodules
     permissions:
       contents: read
       pull-requests: write
@@ -20,6 +20,7 @@ jobs:
       THRESHOLD_ALL: .9
       THRESHOLD_NEW: 1
       THRESHOLD_MODIFIED: .9
+      SUBMODULES_FLAG: 'recursive'
 
 
   lint:
