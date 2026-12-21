@@ -39,6 +39,10 @@ from tests import mock_utils
 
 time_machine.naive_mode = time_machine.NaiveMode.UTC
 
+for key, value in mock_utils.MOCK_ENV.items():
+    if key.startswith("AWS_"):
+        os.environ.setdefault(key, value)
+
 
 def _init_mock_data(s3_client, bucket, study, data_package, version, site):
     """Creates data in bucket for use in unit tests
