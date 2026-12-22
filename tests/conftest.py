@@ -107,6 +107,12 @@ def _init_mock_data(s3_client, bucket, study, data_package, version, site):
     )
 
 
+def pytest_configure():
+    for key, value in mock_utils.MOCK_ENV.items():
+        if key.startswith("AWS_"):
+            os.environ.setdefault(key, value)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def mock_env():
     with mock.patch.dict(os.environ, mock_utils.MOCK_ENV, clear=True):
