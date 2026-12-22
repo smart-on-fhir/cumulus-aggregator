@@ -10,43 +10,18 @@ on:
       - 'docs/**'
 jobs:
   unittest:
-    name: unit tests
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
+    uses: smart-on-fhir/smart-actions/.github/workflows/unit-testing-template.yaml@main
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      PYTHON_VERSIONS: '["3.11"]'
+      PROJECT_NAME: src
+      THRESHOLD_ALL: .9
+      THRESHOLD_NEW: 1
+      THRESHOLD_MODIFIED: .9
+      SUBMODULES_FLAG: 'recursive'
 
-      - name: Set up Python 
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install . --group test
-          git submodule init
-          git submodule update
-      - name: Test with pytest
-        run: |
-          export AWS_ACCESS_KEY_ID='testing'
-          export AWS_SECRET_ACCESS_KEY='testing'
-          export AWS_SECURITY_TOKEN='testing'
-          export AWS_SESSION_TOKEN='testing'
-          export AWS_DEFAULT_REGION='us-east-1' 
-          python -m pytest --cov-report xml --cov=src tests
-
-      - name: Log missing coverage
-        run: |
-          coverage report -m --skip-covered
-      - name: Generate coverage report
-        if: github.ref != 'refs/heads/main'
-        uses: orgoro/coverage@v3.3.1
-        with:
-            coverageFile: coverage.xml
-            token: ${{ secrets.GITHUB_TOKEN }}
-            thresholdAll: .9
-            thresholdNew: 1
-            thresholdModified: .9
 
   lint:
     uses: smart-on-fhir/smart-actions/.github/workflows/linting-template.yaml@main

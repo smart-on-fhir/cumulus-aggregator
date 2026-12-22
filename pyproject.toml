@@ -38,7 +38,10 @@ requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
 [dependency-groups]
-test = [
+dev = [
+    "pre-commit",
+    "ruff >= 0.13, <0.14",
+    "sqlfluff >= 3.2.5",
     "coverage >=7.3.1",
     "duckdb >= 1.4.1",
     "time-machine",
@@ -49,11 +52,6 @@ test = [
     "pytest-subprocess",
     "responses",
     "toml"
-]
-dev = [
-    "pre-commit",
-    "ruff >= 0.13, <0.14",
-    "sqlfluff >= 3.2.5"
 ]
 
 [tool.flit.module]
