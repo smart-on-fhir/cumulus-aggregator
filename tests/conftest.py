@@ -107,7 +107,7 @@ def _init_mock_data(s3_client, bucket, study, data_package, version, site):
     )
 
 
-@pytest.fixture()
+@pytest.fixture(autouse=True)
 def mock_aws():
     for key, value in mock_utils.MOCK_ENV.items():
         if key.startswith("AWS_"):
